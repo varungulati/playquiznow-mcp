@@ -93,6 +93,7 @@ export class PlayQuizNowClient {
     if (data.category != null) form.append("category", String(data.category))
     if (data.kid_safe != null) form.append("kid_safe", data.kid_safe ? "true" : "false")
     if (data.age_group) form.append("age_group", String(data.age_group))
+    if (data.language) form.append("language", String(data.language))
     if (data.theme) form.append("theme", String(data.theme))
     if (data.leaderboard_mode) form.append("leaderboard_mode", String(data.leaderboard_mode))
     if (data.video_url) form.append("video_url", String(data.video_url))

@@ -224,6 +224,13 @@ const CREATE_QUIZ_SCHEMA = {
         "considered kid-safe unless explicitly set. Always set true for content made for children.",
       default: false,
     },
+    language: {
+      type: "string",
+      enum: ["en", "hi", "sl", "ms", "fil", "fr", "ml", "ta", "bn", "nl", "id", "zh", "km", "pl", "vi", "bs", "ja", "es", "it", "ar", "de"],
+      description:
+        "Language the quiz text is written in (locale code). Explore shows visitors quizzes in their own " +
+        "language first. Detected from the text when omitted; set it when you write a quiz in a language other than English.",
+    },
     tags: {
       type: "array",
       items: { type: "string", maxLength: 30 },
@@ -398,6 +405,11 @@ const UPDATE_QUIZ_SCHEMA = {
       type: "boolean",
       description: "Whether the quiz content is suitable for kids (defaults to false on creation).",
     },
+    language: {
+      type: "string",
+      enum: ["en", "hi", "sl", "ms", "fil", "fr", "ml", "ta", "bn", "nl", "id", "zh", "km", "pl", "vi", "bs", "ja", "es", "it", "ar", "de"],
+      description: "Language the quiz text is written in (locale code). Unknown codes are rejected.",
+    },
     tags: {
       type: "array",
       items: { type: "string", maxLength: 30 },
@@ -422,7 +434,7 @@ const UPDATE_QUIZ_DESCRIPTION =
   "Pass quiz_id plus any subset of editable fields — omitted fields are left unchanged. " +
   "Editable fields: title, description, access_type, quiz_mode, auto_start_quiz, " +
   "negative_marking, start_datetime, end_datetime, max_plays_per_participant, " +
-  "marketing_text, marketing_link, category, age_group, kid_safe, theme, embed_domains, tags, price (staff), is_listed (staff). " +
+  "marketing_text, marketing_link, category, age_group, kid_safe, language, theme, embed_domains, tags, price (staff), is_listed (staff). " +
   "The join_code is immutable. Question sets, questions, and answers cannot be edited " +
   "through this tool — they require deleting and recreating the quiz. " +
   "Returns the updated quiz with a list of which fields actually changed."
@@ -442,6 +454,7 @@ const UPDATE_QUIZ_EDITABLE_FIELDS = [
   "category",
   "age_group",
   "kid_safe",
+  "language",
   "theme",
   "leaderboard_mode",
   "video_url",

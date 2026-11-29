@@ -1,6 +1,6 @@
 {
   "name": "playquiznow-mcp",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "MCP server for PlayQuizNow \u2014 create and manage quizzes from AI tools like Claude Desktop",
   "type": "module",
   "main": "./dist/index.js",
