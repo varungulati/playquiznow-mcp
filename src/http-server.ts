@@ -31,7 +31,7 @@ const PORT = Number(process.env.PORT || 8300)
 const BASE_URL = (process.env.PLAYQUIZNOW_BASE_URL ?? "https://api.playquiznow.com").replace(/\/+$/, "")
 const MCP_ORIGIN = process.env.MCP_ORIGIN ?? "https://mcp.playquiznow.com"
 const FRONTEND_URL = process.env.FRONTEND_URL ?? "https://playquiznow.com"
-const SERVER_VERSION = "0.8.2"
+const SERVER_VERSION = "0.8.3"
 const startedAt = Date.now()
 
 // OAuth discovery documents. The authorization server lives on the Django
@@ -69,6 +69,7 @@ const stats = {
   tool_calls: 0,
   tool_errors: 0,
   unauthorized: 0,
+  accept_fixed: 0,
 }
 
 function log(event: Record<string, unknown>): void {
@@ -122,6 +123,36 @@ async function isTokenValid(apiKey: string): Promise<boolean> {
   return valid
 }
 
+const BOTH_FORMATS = "application/json, text/event-stream"
+
+/**
+ * The MCP spec says a client MUST list both application/json and
+ * text/event-stream in Accept, and the SDK answers 406 otherwise. Clients that
+ * call us from a browser send the browser default ("any type"), and home-made
+ * clients often send only one type, so they could not connect at all
+ * (Dec 25 2026: a university LMS calling from the browser got 406 four times).
+ * Instead of refusing, answer in a form the client can read: one JSON reply,
+ * unless it asked for the stream only.
+ *
+ * The SDK reads headers through @hono/node-server, which looks at both
+ * req.headers and req.rawHeaders, so both are rewritten.
+ */
+function normalizeAccept(req: Request): { original: string; jsonReplies: boolean } | null {
+  const original = req.headers.accept ?? ""
+  const lower = original.toLowerCase()
+  const json = lower.includes("application/json")
+  const sse = lower.includes("text/event-stream")
+  if (json && sse) return null
+
+  req.headers.accept = BOTH_FORMATS
+  const raw = req.rawHeaders
+  for (let i = raw.length - 2; i >= 0; i -= 2) {
+    if (raw[i].toLowerCase() === "accept") raw.splice(i, 2)
+  }
+  raw.push("Accept", BOTH_FORMATS)
+  return { original, jsonReplies: !sse }
+}
+
 async function handleMcpRequest(req: Request, res: Response, apiKey: string | null): Promise<void> {
   if (!apiKey || !apiKey.startsWith("pqn_")) {
     stats.unauthorized += 1
@@ -169,8 +200,17 @@ async function handleMcpRequest(req: Request, res: Response, apiKey: string | nu
     log({ evt: "tool_call", key: tag, ...info })
   })
 
+  const fixed = normalizeAccept(req)
+  if (fixed) {
+    stats.accept_fixed += 1
+    log({ evt: "accept_fixed", key: tag, accept: fixed.original.slice(0, 80), json: fixed.jsonReplies })
+  }
+
   // Stateless: no session ids — each POST is self-contained.
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: fixed?.jsonReplies ?? false,
+  })
   res.on("close", () => {
     transport.close()
     server.close()
