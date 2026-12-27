@@ -464,6 +464,57 @@ const UPDATE_QUIZ_EDITABLE_FIELDS = [
   "is_listed",
 ] as const
 
+// Quiz content translation (Dec 27 2026). The site's languages, minus English handled per quiz by the server.
+const TRANSLATION_LANGUAGES = [
+  "en", "ar", "bn", "bs", "de", "es", "fil", "fr", "hi", "id", "it", "ja", "km", "ml", "ms", "nl", "pl", "sl", "ta", "vi", "zh",
+] as const
+
+const TRANSLATE_QUIZZES_SCHEMA = {
+  type: "object",
+  properties: {
+    quiz_ids: {
+      type: "array",
+      items: { type: "integer" },
+      minItems: 1,
+      maxItems: 25,
+      description: "Quiz IDs to translate (up to 25). Use list_my_quizzes to find them.",
+    },
+    languages: {
+      type: "array",
+      items: { type: "string", enum: TRANSLATION_LANGUAGES },
+      minItems: 1,
+      description:
+        "Target language codes: en English, ar Arabic, bn Bangla, bs Bosnian, de German, es Spanish, fil Filipino, fr French, " +
+        "hi Hindi, id Indonesian, it Italian, ja Japanese, km Khmer, ml Malayalam, ms Malay, nl Dutch, pl Polish, sl Slovenian, " +
+        "ta Tamil, vi Vietnamese, zh Chinese. A quiz's own language is skipped for that quiz.",
+    },
+    confirm: {
+      type: "boolean",
+      description:
+        "false (default): only price it, nothing starts and no credits are used. true: start translating. " +
+        "Always call with false first, show the user the credit cost, and set true only after they agree.",
+    },
+    mode: {
+      type: "string",
+      enum: ["update", "missing", "retranslate"],
+      description:
+        "update (default): translate what is missing or out of date. missing: only what was never translated. " +
+        "retranslate: redo everything, replacing the host's own edits.",
+    },
+  },
+  required: ["quiz_ids", "languages"],
+} as const
+
+const TRANSLATION_STATUS_SCHEMA = {
+  type: "object",
+  properties: {
+    quiz_ids: { type: "array", items: { type: "integer" }, minItems: 1, maxItems: 25, description: "Quiz IDs to check." },
+  },
+  required: ["quiz_ids"],
+} as const
+
+const GET_MY_PLAN_SCHEMA = { type: "object", properties: {} } as const
+
 const SHUFFLE_QUIZ_ANSWERS_SCHEMA = {
   type: "object",
   properties: {
@@ -560,6 +611,32 @@ const LIBRARY_CATEGORIES =
   "kids-family, language-learning, holidays-occasions, geography, science, movies-tv, music, sports, history, business, technology, general-knowledge"
 
 const TOOLS: Tool[] = [
+  {
+    name: "translate_quizzes",
+    description:
+      "Translate one or more quizzes (title, description, questions, answer options, explanations) into other languages, " +
+      "so players see them in their own language. Costs AI credits from the quiz owner: 1 credit per 100 words per language. " +
+      "Needs the owner to be on Pro+ or a bigger plan; the plan is checked live on every call, so if the result says to upgrade, " +
+      "tell the user and give them the link. Call first with confirm=false to get the cost, then confirm=true once the user agrees. " +
+      "Translation runs in the background: use get_translation_status to follow it.",
+    inputSchema: TRANSLATE_QUIZZES_SCHEMA as unknown as Tool["inputSchema"],
+    annotations: { title: "Translate quizzes", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "get_translation_status",
+    description: "Which languages each quiz is translated into, which are out of date or need review, and any translation still running.",
+    inputSchema: TRANSLATION_STATUS_SCHEMA as unknown as Tool["inputSchema"],
+    annotations: { title: "Translation status", readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_my_plan",
+    description:
+      "The user's current PlayQuizNow plan, read live (it changes when they upgrade or downgrade), what it allows through AI " +
+      "assistants (the Free plan has a daily limit on changes; paid plans have none), how much of today's allowance is left, " +
+      "and whether quiz translation is available. Use it when a request was refused for a plan or limit reason.",
+    inputSchema: GET_MY_PLAN_SCHEMA as unknown as Tool["inputSchema"],
+    annotations: { title: "My plan and limits", readOnlyHint: true, openWorldHint: false },
+  },
   {
     name: "get_video_questions",
     description:
@@ -858,6 +935,9 @@ async function handleListMyQuizzes(client: PlayQuizNowClient, args: Record<strin
     if (args[field] != null && args[field] !== "") params[field] = args[field]
   }
   const result = await client.listMyQuizzes(params)
+  if (result && !Array.isArray(result) && (result as Record<string, any>).status === false) {
+    return [{ type: "text", text: refusalText("Could not list quizzes", result as Record<string, any>) }]
+  }
 
   let quizzes: any[] = []
   let meta: Record<string, any> | null = null
@@ -892,6 +972,9 @@ async function handleListMyQuizzes(client: PlayQuizNowClient, args: Record<strin
 async function handleGetQuiz(client: PlayQuizNowClient, args: Record<string, any>): Promise<TextContent[]> {
   const joinCode = String(args.join_code)
   const result = await client.getQuiz(joinCode)
+  if (result && !Array.isArray(result) && (result as Record<string, any>).status === false && (result as Record<string, any>).code) {
+    return [{ type: "text", text: refusalText("Could not read the quiz", result as Record<string, any>) }]
+  }
 
   let quiz: unknown
   if (Array.isArray(result) && result.length > 0) {
@@ -1228,6 +1311,102 @@ async function handleSetQuestionImages(
   ]
 }
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English", ar: "Arabic", bn: "Bangla", bs: "Bosnian", de: "German", es: "Spanish", fil: "Filipino", fr: "French",
+  hi: "Hindi", id: "Indonesian", it: "Italian", ja: "Japanese", km: "Khmer", ml: "Malayalam", ms: "Malay", nl: "Dutch",
+  pl: "Polish", sl: "Slovenian", ta: "Tamil", vi: "Vietnamese", zh: "Chinese",
+}
+const languageName = (code: string) => LANGUAGE_NAMES[code] ?? code
+
+/** A refusal in words the assistant can pass on: the server's reason, plus the upgrade link when there is one. */
+function refusalText(prefix: string, result: Record<string, any>): string {
+  const lines = [`${prefix}: ${formatDrfFieldErrors(result.errors)}`]
+  if (result.code === "no_credits" && result.needed != null) {
+    lines.push(`Needed ${result.needed} credits, ${result.available ?? 0} available. More credits: https://playquiznow.com/pricing`)
+  } else if (result.upgrade_url && !String(result.errors ?? "").includes(result.upgrade_url)) {
+    lines.push(`Upgrade: ${result.upgrade_url}`)
+  }
+  return lines.join("\n")
+}
+
+function positiveIds(raw: unknown): number[] {
+  return (Array.isArray(raw) ? raw : []).map(Number).filter((n) => Number.isInteger(n) && n > 0)
+}
+
+async function handleTranslateQuizzes(client: PlayQuizNowClient, args: Record<string, any>): Promise<TextContent[]> {
+  const quizIds = positiveIds(args.quiz_ids)
+  const languages = (Array.isArray(args.languages) ? args.languages : []).map(String)
+  if (!quizIds.length || !languages.length) {
+    return [{ type: "text", text: "Validation error: give quiz_ids and languages." }]
+  }
+  const confirm = args.confirm === true
+  const mode = ["update", "missing", "retranslate"].includes(args.mode) ? args.mode : "update"
+  const result = (await client.translateQuizzes({ quiz_ids: quizIds, languages, mode }, confirm)) as Record<string, any>
+  if (!result.status && !Array.isArray(result.quizzes)) {
+    return [{ type: "text", text: refusalText(confirm ? "Translation not started" : "Could not price the translation", result) }]
+  }
+  const lines: string[] = []
+  for (const q of result.quizzes ?? []) {
+    if (!q.ok) {
+      lines.push(`- Quiz ${q.quiz_id}${q.title ? ` "${q.title}"` : ""}: skipped. ${q.error ?? q.code}`)
+      continue
+    }
+    const langs = (q.languages ?? []).filter((l: any) => l.fields > 0)
+    const detail = langs.length
+      ? langs.map((l: any) => `${languageName(l.language)} ${l.credits}`).join(", ")
+      : "already translated, nothing to do"
+    const queued = confirm && q.queued ? ` Started: ${q.queued.map(languageName).join(", ") || "none"}.` : ""
+    const busy = confirm && q.busy?.length ? ` Already running: ${q.busy.map(languageName).join(", ")}.` : ""
+    lines.push(`- Quiz ${q.quiz_id} "${q.title}" (${q.join_code}, written in ${languageName(q.source_language)}): ${q.credits} credits [${detail}].${queued}${busy}`)
+  }
+  const total = `Total: ${result.total_credits} credits` + (result.available != null ? `, ${result.available} available.` : ".")
+  if (!confirm) {
+    const ask = result.enough
+      ? "Nothing has started. Ask the user to confirm, then call again with confirm=true."
+      : `Not enough credits for this batch (needs ${result.needed}, has ${result.available}). Fewer quizzes or languages, or more credits at https://playquiznow.com/pricing`
+    return [{ type: "text", text: ["Translation cost (preview):", ...lines, total, ask].join("\n") }]
+  }
+  if (result.status === false) {
+    return [{ type: "text", text: [refusalText("Translation not started", result), ...lines].join("\n") }]
+  }
+  return [{
+    type: "text",
+    text: ["Translation started in the background:", ...lines, total, "Check progress with get_translation_status in a minute or two."].join("\n"),
+  }]
+}
+
+async function handleGetTranslationStatus(client: PlayQuizNowClient, args: Record<string, any>): Promise<TextContent[]> {
+  const quizIds = positiveIds(args.quiz_ids)
+  if (!quizIds.length) return [{ type: "text", text: "Validation error: give quiz_ids." }]
+  const result = (await client.translationStatus(quizIds)) as Record<string, any>
+  if (!result.status) return [{ type: "text", text: refusalText("Could not read translation status", result) }]
+  const label: Record<string, string> = { ready: "translated", partial: "partly translated", out_of_date: "out of date", review: "needs review" }
+  const lines = (result.quizzes ?? []).map((q: any) => {
+    if (!q.ok) return `- Quiz ${q.quiz_id}: ${q.error ?? q.code}`
+    const done = Object.entries(q.languages ?? {}).map(([code, s]) => `${languageName(code)} (${label[s as string] ?? s})`)
+    const running = Object.entries(q.job ?? {}).filter(([, s]) => s === "queued" || s === "running").map(([code]) => languageName(code))
+    const failed = Object.entries(q.job ?? {}).filter(([, s]) => s === "failed").map(([code]) => languageName(code))
+    return `- Quiz ${q.quiz_id} "${q.title}": ${done.length ? done.join(", ") : "no translations yet"}` +
+      (running.length ? `. Still running: ${running.join(", ")}` : "") +
+      (failed.length ? `. Failed (nothing charged): ${failed.join(", ")}` : "")
+  })
+  return [{ type: "text", text: lines.join("\n") }]
+}
+
+async function handleGetMyPlan(client: PlayQuizNowClient): Promise<TextContent[]> {
+  const r = (await client.connectorStatus()) as Record<string, any>
+  if (!r.status) return [{ type: "text", text: refusalText("Could not read the plan", r) }]
+  const lines = [`Plan: ${r.plan} (as of now; it follows upgrades and downgrades straight away).`]
+  if (r.capped) {
+    lines.push(`Free plan through AI assistants: ${r.actions_left_today} of ${r.actions_per_day} changes left today (resets ${r.resets_at}). Reading and listing are not limited this way.`)
+    lines.push(`Any paid plan removes the limit: ${r.upgrade_url}`)
+  } else {
+    lines.push("No daily limit through AI assistants on this plan.")
+  }
+  lines.push(r.features?.translate ? "Quiz translation: available." : `Quiz translation: needs Pro+ or a bigger plan (${r.upgrade_url}).`)
+  return [{ type: "text", text: lines.join("\n") }]
+}
+
 async function handleDeleteQuiz(client: PlayQuizNowClient, args: Record<string, any>): Promise<TextContent[]> {
   const quizId = Number(args.quiz_id)
   const result = await client.deleteQuiz(quizId)
@@ -1285,6 +1464,12 @@ export function registerQuizTools(
           return { content: await handleSetQuestionImages(client, args) }
         case "set_question_timing":
           return { content: await handleSetQuestionTiming(client, args) }
+        case "translate_quizzes":
+          return { content: await handleTranslateQuizzes(client, args) }
+        case "get_translation_status":
+          return { content: await handleGetTranslationStatus(client, args) }
+        case "get_my_plan":
+          return { content: await handleGetMyPlan(client) }
         default:
           return { content: [{ type: "text", text: `Unknown tool: ${name}` }] }
       }
