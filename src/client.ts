@@ -38,7 +38,8 @@ export class PlayQuizNowClient {
           (body as any).error ??
           (body as any).detail ??
           body
-        return { status: false, errors: errorMsg }
+        // Keep the rest of the refusal (code, upgrade_url, needed, available...) for the tool to explain.
+        return { ...(body as Record<string, unknown>), status: false, errors: errorMsg } as ParsedResponse
       } catch {
         return { status: false, errors: `HTTP ${resp.status}: ${resp.statusText}` }
       }
@@ -231,6 +232,28 @@ export class PlayQuizNowClient {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+    })
+  }
+
+  /** Translation of several quizzes (quiz/translation.py `bulk`). `confirm` false only prices it. */
+  async translateQuizzes(body: { quiz_ids: number[]; languages: string[]; mode?: string }, confirm: boolean): Promise<ParsedResponse> {
+    return this.request(confirm ? "/api/quiz/translations/bulk/" : "/api/quiz/translations/bulk/estimate/", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  }
+
+  async translationStatus(quizIds: number[]): Promise<ParsedResponse> {
+    return this.request(`/api/quiz/translations/bulk/status/?quiz_ids=${quizIds.join(",")}`, {
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+    })
+  }
+
+  /** The caller's live plan and today's assistant use; read fresh on every call, never cached here. */
+  async connectorStatus(): Promise<ParsedResponse> {
+    return this.request("/api/quiz/connector/status/", {
+      headers: { Authorization: `Bearer ${this.apiKey}` },
     })
   }
 }
