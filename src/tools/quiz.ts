@@ -616,7 +616,7 @@ const TOOLS: Tool[] = [
     description:
       "Translate one or more quizzes (title, description, questions, answer options, explanations) into other languages, " +
       "so players see them in their own language. Costs AI credits from the quiz owner: 1 credit per 100 words per language. " +
-      "Needs the owner to be on Pro+ or a bigger plan; the plan is checked live on every call, so if the result says to upgrade, " +
+      "Needs the owner to be on the Pro or Business plan; the plan is checked live on every call, so if the result says to upgrade, " +
       "tell the user and give them the link. Call first with confirm=false to get the cost, then confirm=true once the user agrees. " +
       "Translation runs in the background: use get_translation_status to follow it.",
     inputSchema: TRANSLATE_QUIZZES_SCHEMA as unknown as Tool["inputSchema"],
@@ -1403,7 +1403,7 @@ async function handleGetMyPlan(client: PlayQuizNowClient): Promise<TextContent[]
   } else {
     lines.push("No daily limit through AI assistants on this plan.")
   }
-  lines.push(r.features?.translate ? "Quiz translation: available." : `Quiz translation: needs Pro+ or a bigger plan (${r.upgrade_url}).`)
+  lines.push(r.features?.translate ? "Quiz translation: available." : `Quiz translation: needs the Pro or Business plan (${r.upgrade_url}).`)
   return [{ type: "text", text: lines.join("\n") }]
 }
 
