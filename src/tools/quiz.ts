@@ -492,7 +492,7 @@ const TRANSLATE_QUIZZES_SCHEMA = {
       type: "boolean",
       description:
         "false (default): only price it, nothing starts and no credits are used. true: start translating. " +
-        "Always call with false first, show the user the credit cost, and set true only after they agree.",
+        "True is only for a cost the user has seen and agreed to.",
     },
     mode: {
       type: "string",
@@ -616,9 +616,9 @@ export const TOOLS: Tool[] = [
     description:
       "Translate one or more quizzes (title, description, questions, answer options, explanations) into other languages, " +
       "so players see them in their own language. Costs AI credits from the quiz owner: 1 credit per 100 words per language. " +
-      "Needs the owner to be on the Pro or Business plan; the plan is checked live on every call, so if the result says to upgrade, " +
-      "tell the user and give them the link. Call first with confirm=false to get the cost, then confirm=true once the user agrees. " +
-      "Translation runs in the background: use get_translation_status to follow it.",
+      "Needs the owner to be on the Pro or Business plan; the plan is checked live on every call, and a refusal " +
+      "includes the upgrade link. confirm=false returns the cost without translating; confirm=true spends the credits, so it needs the user's agreement to that cost. " +
+      "Translation runs in the background; get_translation_status shows its progress.",
     inputSchema: TRANSLATE_QUIZZES_SCHEMA as unknown as Tool["inputSchema"],
     annotations: { title: "Translate quizzes", readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
@@ -641,9 +641,9 @@ export const TOOLS: Tool[] = [
     name: "get_video_questions",
     description:
       "Write quiz questions from a public YouTube video. PlayQuizNow's AI watches the video and returns questions " +
-      "ready to pass to create_quiz, with the video's title and channel. Then call create_quiz with those questions " +
-      "and video_url set to the same link. Check that the channel is a reputable source before using it. " +
-      "Limited to 20 calls a day per account. If this is not switched on, write the questions yourself and still pass video_url.",
+      "in the format create_quiz accepts, with the video's title and channel, so the source can be checked. " +
+      "The same link fits create_quiz's video_url, which also works with questions from elsewhere. " +
+      "Limited to 20 calls a day per account. When it is not switched on, the result says so.",
     inputSchema: {
       type: "object",
       properties: {
@@ -659,7 +659,7 @@ export const TOOLS: Tool[] = [
     description:
       "Search PlayQuizNow's library of ready-made questions from official free quizzes, by words and category. " +
       "Results list the options but never mark the right answer. Difficulty is easy, medium or hard once enough " +
-      "people have answered, otherwise null. To use questions, pass their ids to get_library_questions.",
+      "people have answered, otherwise null. get_library_questions returns the full questions for the ids found.",
     inputSchema: {
       type: "object",
       properties: {
@@ -675,8 +675,8 @@ export const TOOLS: Tool[] = [
     name: "get_library_questions",
     description:
       "Get complete library questions, including right answers, in the format create_quiz and update_quiz accept. " +
-      "These are copies, so editing them never changes the original. If a question has image_url, create the quiz " +
-      "first, then pass that link to set_question_images. Up to 50 ids a call, limited to 60 calls an hour.",
+      "These are copies, so editing them never changes the original. A question's image_url is a link " +
+      "that set_question_images accepts once the quiz exists. Up to 50 ids a call, limited to 60 calls an hour.",
     inputSchema: {
       type: "object",
       properties: {

@@ -36,8 +36,8 @@ export const PLAY_TOOLS: Tool[] = [
   {
     name: "find_quizzes",
     description:
-      "Find a ready-made quiz or trivia game for the user to play, by topic, in the public PlayQuizNow library. Returns titles and quiz codes; open the best match with play_quiz. " +
-      "Use when the user wants to play, as in 'give me a space quiz', 'let's play trivia' or 'a quiz for my kids'. Use one or two words for the topic. No sign-in needed.",
+      "Find a ready-made quiz or trivia game for the user to play, by topic, in the public PlayQuizNow library. Returns titles and the quiz codes that play_quiz opens. " +
+      "For requests such as 'give me a space quiz', 'let's play trivia' or 'a quiz for my kids'. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -52,7 +52,7 @@ export const PLAY_TOOLS: Tool[] = [
   {
     name: "play_quiz",
     description:
-      "Play a PlayQuizNow quiz in the chat, by its quiz code: opens an interactive card where the user taps answers against a timer and sees their score. No sign-in needed.",
+      "Play a PlayQuizNow quiz in the chat, by its quiz code. Opens an interactive card where the user taps answers against a timer and sees their score. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: { code: { type: "string", description: "Quiz code, e.g. 'GYFQXE', from find_quizzes or from the user." } },
@@ -64,9 +64,9 @@ export const PLAY_TOOLS: Tool[] = [
   {
     name: "play_new_quiz",
     description:
-      "Quiz the user in the chat on any topic, with questions you write: opens an interactive card where they tap answers against a timer and see their score. " +
-      "Use when the user wants to be quizzed or to test themselves, as in 'quiz me on capitals' or 'test my knowledge of the French Revolution', and find_quizzes has no good match or the topic, level or source text is specific. " +
-      "Not for questions the user wants as text, such as a worksheet. " +
+      "Quiz the user in the chat on any topic, level or source text, with newly written questions. Opens an interactive card where they tap answers against a timer and see their score. " +
+      "For requests such as 'quiz me on capitals' or 'test my knowledge of the French Revolution'. " +
+      "For playing, not for questions wanted as text, such as a worksheet. " +
       "The quiz is not saved. No sign-in needed.",
     inputSchema: {
       type: "object",
@@ -106,9 +106,9 @@ export const PLAY_TOOLS: Tool[] = [
 /** What the assistant reads about playing before it chooses a tool. */
 export const PLAY_INSTRUCTIONS =
   "PlayQuizNow lets the user play quizzes and trivia in the chat, in an interactive card with a timer, instant feedback and a score. " +
-  "When the user wants to play a quiz or trivia, be quizzed, or test their knowledge ('quiz me on capitals', 'let's play trivia'), the card suits them better than questions written in the chat: " +
-  "use find_quizzes then play_quiz for a ready-made quiz, or play_new_quiz for questions you write. No sign-in is needed to play. " +
-  "When they want questions as text, for a document or worksheet, write them in the chat as usual."
+  "It fits requests to play a quiz or trivia, to be quizzed, or to test one's knowledge, such as 'quiz me on capitals' or 'let's play trivia'. " +
+  "find_quizzes finds ready-made quizzes and play_quiz opens one; play_new_quiz opens a quiz with newly written questions. Playing needs no sign-in. " +
+  "It does not fit questions wanted as text, for a document or a worksheet."
 
 type Json = Record<string, any>
 export type PlayQuestion = {
@@ -305,7 +305,7 @@ export function registerPlay(server: Server, { base, site, onToolCall, account }
     ...tool,
     description:
       tool.name === "create_quiz"
-        ? `${tool.description} The quiz is saved in the user's PlayQuizNow account (sign-in needed), to edit, share or host live for a group. play_new_quiz opens a quiz in the chat without an account.`
+        ? `${tool.description} The quiz is saved in the user's PlayQuizNow account (sign-in needed), to edit, share or host live for a group. It is not needed for playing in the chat.`
         : tool.description,
     _meta: { ...tool._meta, securitySchemes: [{ type: "oauth2", scopes: ["quizzes"] }] },
   }))
