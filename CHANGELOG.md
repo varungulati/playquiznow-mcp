@@ -4,6 +4,11 @@ All notable changes to `playquiznow-mcp` are documented here.
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.10.3] — 2027-01-02
+
+### Fixed
+- Finding a quiz by a topic of several words ("world capitals") now finds quizzes that contain the words in another order.
+
 ## [0.10.2] — 2027-01-02
 
 ### Changed

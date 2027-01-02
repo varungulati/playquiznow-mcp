@@ -234,16 +234,37 @@ export function newQuiz(args: Json): PlayQuiz {
   return { code: "", claim: "", title, description: "", image: "", questions }
 }
 
+const FILLER = new Set(["a", "an", "and", "the", "of", "for", "in", "on", "about", "with", "to", "my", "me", "quiz", "quizzes", "trivia", "test", "game", "play", "questions"])
+
+/** The words of a topic worth searching one by one, in the singular: "World capitals quiz" gives world, capital. */
+export function topicWords(topic: string): string[] {
+  const words = topic.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !FILLER.has(w))
+  const singular = words.map((w) => (/ies$/.test(w) && w.length > 5 ? w.slice(0, -3) : /[^s]s$/.test(w) && w.length > 4 ? w.slice(0, -1) : w))
+  return [...new Set(singular)].slice(0, 4)
+}
+
+/** Quizzes that match every word. One word is not enough: "harry potter" must not offer a quiz about Prince Harry. */
+export function bestMatches<T extends { join_code?: unknown }>(words: string[], lists: T[][]): T[] {
+  const [first = [], ...rest] = lists
+  return first.filter((quiz) => rest.every((list) => list.some((other) => other.join_code === quiz.join_code)))
+}
+
 async function findQuizzes(base: string, args: Json): Promise<CallToolResult> {
   const topic = String(args.topic ?? "").trim().slice(0, 60)
   const language = /^[a-z]{2,3}$/i.test(String(args.language ?? "")) ? String(args.language).toLowerCase() : ""
-  const params = new URLSearchParams({ limit: "30", sort: "plays", price_tier: "free", lang: language || "en" })
-  if (topic) params.set("q", topic)
-  if (args.for_kids === true) params.set("kid_safe", "true")
-  const { body } = await api(base, `/api/quiz/market-place/?${params}`)
-  if (!Array.isArray(body.data)) throw new PlayError("The quiz library could not be searched right now.")
-  const quizzes = (body.data as Json[])
-    .filter((q) => q.total_questions > 0 && !/\(copy\)\s*$/i.test(q.title))
+  const search = async (q: string): Promise<Json[]> => {
+    const params = new URLSearchParams({ limit: "30", sort: "plays", price_tier: "free", lang: language || "en" })
+    if (q) params.set("q", q)
+    if (args.for_kids === true) params.set("kid_safe", "true")
+    const { body } = await api(base, `/api/quiz/market-place/?${params}`)
+    if (!Array.isArray(body.data)) throw new PlayError("The quiz library could not be searched right now.")
+    return (body.data as Json[]).filter((q) => q.total_questions > 0 && !/\(copy\)\s*$/i.test(q.title))
+  }
+  let found = await search(topic)
+  // The library looks for the exact phrase, so "world capitals" misses "Capitals of the World".
+  const words = topicWords(topic)
+  if (!found.length && words.length) found = bestMatches(words, await Promise.all(words.map(search)))
+  const quizzes = found
     .slice(0, 8)
     .map((q) => ({ code: q.join_code, title: plainText(q.title), questions: q.total_questions, plays: q.play_count, language: q.language }))
   const text = quizzes.length
