@@ -17,7 +17,13 @@ const backend = createServer((req, res) => {
       if (quiz_code === "GOODQZ") return send(200, { status: true, data: { claim: "c", quiz: { title: "T", description: "", image: "images/a.jpg" }, questions: [question(1), question(2, { answer: [] })] } })
       return send(404, { status: false, error: "Quiz not found" })
     }
-    if (req.url.startsWith("/api/quiz/market-place/")) return send(200, { data: [{ title: "Space", join_code: "GOODQZ", total_questions: 5 }, { title: "Space (Copy)", join_code: "COPYQZ", total_questions: 5 }] })
+    if (req.url.startsWith("/api/quiz/market-place/")) {
+      const q = new URL(req.url, "http://x").searchParams.get("q") ?? ""
+      if (q === "world capitals" || q === "harry potter" || q === "potter") return send(200, { data: [] })
+      if (q === "capital") return send(200, { data: [{ title: "Hard Capitals", join_code: "HARDQZ", total_questions: 5 }, { title: "Capitals of the World", join_code: "WORLDQ", total_questions: 5 }] })
+      if (q === "world" || q === "harry") return send(200, { data: [{ title: "World Cup", join_code: "CUPQZZ", total_questions: 5 }, { title: "Capitals of the World", join_code: "WORLDQ", total_questions: 5 }] })
+      return send(200, { data: [{ title: "Space", join_code: "GOODQZ", total_questions: 5 }, { title: "Space (Copy)", join_code: "COPYQZ", total_questions: 5 }] })
+    }
     send(200, { status: true, data: [] })
   })
 })
@@ -57,6 +63,12 @@ test("a visitor can find and play, and the answers stay out of the model's text"
   assert.equal(result._meta.quiz.questions.length, 1, "a question without answers is left out")
   assert.equal(result._meta.quiz.questions[0].text, "2 & 2?")
   assert.ok(!JSON.stringify([result.content, result.structuredContent]).includes("SECRET-RIGHT"))
+})
+
+test("a topic of several words finds quizzes that match all of them, in any order", async () => {
+  const codes = async (topic) => (await read(await post("/mcp", call("find_quizzes", { topic })))).result.structuredContent.quizzes.map((q) => q.code)
+  assert.deepEqual(await codes("world capitals"), ["WORLDQ"])
+  assert.deepEqual(await codes("harry potter"), [], "one matching word is not enough")
 })
 
 test("an account tool without a valid key gets a real 401 that says where to sign in", async () => {
