@@ -7,6 +7,7 @@
  * directly — no local install needed.
  *
  *   https://mcp.playquiznow.com/mcp          + Authorization: Bearer pqn_…
+ *   https://mcp.playquiznow.com/play         no sign-in: find and play quizzes (src/play.ts)
  *   https://mcp.playquiznow.com/k/<key>/mcp  (key-in-URL, for clients that
  *                                             can't send custom headers)
  *
@@ -26,6 +27,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
 import { PlayQuizNowClient } from "./client.js"
 import { registerQuizTools } from "./tools/quiz.js"
+import { registerPlay } from "./play.js"
 
 const PORT = Number(process.env.PORT || 8300)
 const BASE_URL = (process.env.PLAYQUIZNOW_BASE_URL ?? "https://api.playquiznow.com").replace(/\/+$/, "")
@@ -219,6 +221,34 @@ async function handleMcpRequest(req: Request, res: Response, apiKey: string | nu
   await transport.handleRequest(req, res, req.body)
 }
 
+async function handlePlayRequest(req: Request, res: Response): Promise<void> {
+  const server = new Server(
+    { name: "playquiznow-play", title: "PlayQuizNow", version: SERVER_VERSION, websiteUrl: FRONTEND_URL },
+    { capabilities: { tools: {}, resources: {} } },
+  )
+  registerPlay(server, {
+    base: BASE_URL,
+    site: FRONTEND_URL,
+    onToolCall: (info) => {
+      stats.tool_calls += 1
+      if (!info.ok) stats.tool_errors += 1
+      log({ evt: "play_call", ...info })
+    },
+  })
+  const fixed = normalizeAccept(req)
+  if (fixed) stats.accept_fixed += 1
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: fixed?.jsonReplies ?? false,
+  })
+  res.on("close", () => {
+    transport.close()
+    server.close()
+  })
+  await server.connect(transport)
+  await transport.handleRequest(req, res, req.body)
+}
+
 // ---------------------------------------------------------------------------
 // Express app
 // ---------------------------------------------------------------------------
@@ -286,6 +316,11 @@ app.post("/mcp", (req, res) => {
   void handleMcpRequest(req, res, extractBearer(req))
 })
 
+// Players: no account, no key. Finding and playing public quizzes only.
+app.post("/play", (req, res) => {
+  void handlePlayRequest(req, res)
+})
+
 // Key-in-URL variant for clients without custom-header support
 // (claude.ai / ChatGPT custom connectors). The URL itself is the secret.
 app.post("/k/:key/mcp", (req, res) => {
@@ -293,14 +328,14 @@ app.post("/k/:key/mcp", (req, res) => {
 })
 
 // Stateless server: no SSE resumption, no sessions to delete.
-app.get(["/mcp", "/k/:key/mcp"], (_req, res) => {
+app.get(["/mcp", "/play", "/k/:key/mcp"], (_req, res) => {
   res.status(405).json({
     jsonrpc: "2.0",
     error: { code: -32000, message: "Method not allowed: stateless server, POST only." },
     id: null,
   })
 })
-app.delete(["/mcp", "/k/:key/mcp"], (_req, res) => {
+app.delete(["/mcp", "/play", "/k/:key/mcp"], (_req, res) => {
   res.status(405).json({
     jsonrpc: "2.0",
     error: { code: -32000, message: "Method not allowed: stateless server, POST only." },

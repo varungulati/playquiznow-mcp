@@ -178,3 +178,7 @@ npm publish   # runs prepublishOnly → tsc → publishes
 ## License
 
 MIT
+
+## Playing quizzes in the chat (no account)
+
+`https://mcp.playquiznow.com/play` is a second address of the hosted server, for players. It needs no sign-in and offers three tools: `find_quizzes` (search the public library), `play_quiz` (open a quiz by its code) and `play_new_quiz` (open a quiz the assistant has written). The quiz opens as a playable card in clients that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude and ChatGPT. The code is in `src/play.ts` and `src/play-widget.html`; raise the number in `WIDGET_URI` when the card's HTML changes, because clients cache it.
