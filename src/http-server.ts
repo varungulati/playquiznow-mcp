@@ -6,8 +6,11 @@
  * that claude.ai, ChatGPT (developer-mode connectors), Cursor, etc. can call
  * directly — no local install needed.
  *
- *   https://mcp.playquiznow.com/mcp          + Authorization: Bearer pqn_…
- *   https://mcp.playquiznow.com/play         no sign-in: find and play quizzes (src/play.ts)
+ *   https://mcp.playquiznow.com/mcp          everything. Finding and playing quizzes needs no
+ *                                             sign-in; an account tool without a valid
+ *                                             Authorization: Bearer pqn_… gets a 401, and that is
+ *                                             when the client asks the user to sign in
+ *   https://mcp.playquiznow.com/play         only the tools without sign-in (src/play.ts)
  *   https://mcp.playquiznow.com/k/<key>/mcp  (key-in-URL, for clients that
  *                                             can't send custom headers)
  *
@@ -21,19 +24,20 @@
  *   PLAYQUIZNOW_BASE_URL  — backend API (default https://api.playquiznow.com)
  */
 
+import { readFileSync } from "node:fs"
 import express from "express"
 import type { Request, Response } from "express"
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
 import { PlayQuizNowClient } from "./client.js"
-import { registerQuizTools } from "./tools/quiz.js"
-import { registerPlay } from "./play.js"
+import { TOOLS, callQuizTool } from "./tools/quiz.js"
+import { callsAccountTool, registerPlay } from "./play.js"
 
 const PORT = Number(process.env.PORT || 8300)
 const BASE_URL = (process.env.PLAYQUIZNOW_BASE_URL ?? "https://api.playquiznow.com").replace(/\/+$/, "")
 const MCP_ORIGIN = process.env.MCP_ORIGIN ?? "https://mcp.playquiznow.com"
 const FRONTEND_URL = process.env.FRONTEND_URL ?? "https://playquiznow.com"
-const SERVER_VERSION = "0.9.0"
+const SERVER_VERSION = "0.10.0"
 const startedAt = Date.now()
 
 // OAuth discovery documents. The authorization server lives on the Django
@@ -60,7 +64,16 @@ const AUTHORIZATION_SERVER_METADATA = {
 }
 
 const WWW_AUTHENTICATE =
-  `Bearer resource_metadata="${MCP_ORIGIN}/.well-known/oauth-protected-resource"`
+  `Bearer error="invalid_token", error_description="Sign in to PlayQuizNow to use this tool", ` +
+  `resource_metadata="${MCP_ORIGIN}/.well-known/oauth-protected-resource/mcp", scope="quizzes"`
+
+const SERVER_INFO = {
+  title: "PlayQuizNow",
+  version: SERVER_VERSION,
+  websiteUrl: FRONTEND_URL,
+  // Claude reads only an inline picture, under 10 KB.
+  icons: [{ src: `data:image/png;base64,${readFileSync(new URL("./icon.png", import.meta.url)).toString("base64")}`, mimeType: "image/png", sizes: ["96x96"] }],
+}
 
 // ---------------------------------------------------------------------------
 // Observability: structured JSON lines on stdout + in-memory counters
@@ -155,59 +168,77 @@ function normalizeAccept(req: Request): { original: string; jsonReplies: boolean
   return { original, jsonReplies: !sse }
 }
 
+function refuse(res: Response, message: string): void {
+  stats.unauthorized += 1
+  res.setHeader("WWW-Authenticate", WWW_AUTHENTICATE)
+  res.status(401).json({ jsonrpc: "2.0", error: { code: -32001, message }, id: null })
+}
+
+const isKey = (value: string | null): value is string => Boolean(value?.startsWith("pqn_"))
+
+/** /mcp: every tool. The check has to be here and not in the tool, because clients start
+ * the sign-in only when the HTTP request itself fails with 401. */
 async function handleMcpRequest(req: Request, res: Response, apiKey: string | null): Promise<void> {
-  if (!apiKey || !apiKey.startsWith("pqn_")) {
-    stats.unauthorized += 1
-    log({ evt: "unauthorized", path: redactPath(req.path), ip: req.ip })
-    res.setHeader("WWW-Authenticate", WWW_AUTHENTICATE)
-    res.status(401).json({
-      jsonrpc: "2.0",
-      error: {
-        code: -32001,
-        message:
-          "Missing or invalid PlayQuizNow API key. Send 'Authorization: Bearer pqn_…' " +
-          "or use https://mcp.playquiznow.com/k/<your-key>/mcp. " +
-          "Get a key at https://playquiznow.com/api-keys",
-      },
-      id: null,
-    })
-    return
+  if (callsAccountTool(req.body)) {
+    if (!isKey(apiKey)) {
+      log({ evt: "unauthorized", path: redactPath(req.path), ip: req.ip })
+      refuse(
+        res,
+        "This tool needs a PlayQuizNow account. Sign in, or send 'Authorization: Bearer pqn_…' " +
+          "with a key from https://playquiznow.com/api-keys",
+      )
+      return
+    }
+    // An expired or revoked token has to fail here as well, so that the client
+    // refreshes it or signs in again. Cached 60s per token.
+    if (!(await isTokenValid(apiKey))) {
+      log({ evt: "token_invalid", key: keyTag(apiKey) })
+      refuse(res, "Token expired or revoked — re-authenticate.")
+      return
+    }
   }
 
-  // Pre-flight the token for tool calls so an expired/revoked OAuth token
-  // (or revoked API key) surfaces as a proper HTTP 401 — that status is what
-  // makes clients run token refresh / re-auth. Cached 60s per token.
-  const method = (req.body as any)?.method
-  if (method === "tools/call" && !(await isTokenValid(apiKey))) {
-    stats.unauthorized += 1
-    log({ evt: "token_invalid", key: keyTag(apiKey) })
-    res.setHeader("WWW-Authenticate", WWW_AUTHENTICATE)
-    res.status(401).json({
-      jsonrpc: "2.0",
-      error: { code: -32001, message: "Token expired or revoked — re-authenticate." },
-      id: null,
-    })
-    return
-  }
-
-  const tag = keyTag(apiKey)
   const server = new Server(
-    { name: "playquiznow", version: SERVER_VERSION },
-    { capabilities: { tools: {} } },
+    { name: "playquiznow", ...SERVER_INFO },
+    {
+      capabilities: { tools: {}, resources: {} },
+      instructions:
+        "find_quizzes, play_quiz and play_new_quiz let the user play a quiz in the chat and work without sign-in. " +
+        "The other tools create and manage quizzes in the user's own PlayQuizNow account and ask for sign-in.",
+    },
   )
-  const client = new PlayQuizNowClient(BASE_URL, apiKey)
-  registerQuizTools(server, client, (info) => {
+  const client = new PlayQuizNowClient(BASE_URL, apiKey ?? "")
+  const key = isKey(apiKey) ? keyTag(apiKey) : undefined
+  registerPlay(server, {
+    base: BASE_URL,
+    site: FRONTEND_URL,
+    onToolCall: countCall("play_call", key),
+    account: { tools: TOOLS, call: (name, args) => callQuizTool(client, name, args, countCall("tool_call", key)) },
+  })
+  await serve(server, req, res, key)
+}
+
+/** /play: the tools without sign-in, and nothing else. */
+async function handlePlayRequest(req: Request, res: Response): Promise<void> {
+  const server = new Server({ name: "playquiznow-play", ...SERVER_INFO }, { capabilities: { tools: {}, resources: {} } })
+  registerPlay(server, { base: BASE_URL, site: FRONTEND_URL, onToolCall: countCall("play_call") })
+  await serve(server, req, res)
+}
+
+function countCall(evt: string, key?: string) {
+  return (info: { tool: string; ms: number; ok: boolean; error?: string }): void => {
     stats.tool_calls += 1
     if (!info.ok) stats.tool_errors += 1
-    log({ evt: "tool_call", key: tag, ...info })
-  })
+    log({ evt, key, ...info })
+  }
+}
 
+async function serve(server: Server, req: Request, res: Response, key?: string): Promise<void> {
   const fixed = normalizeAccept(req)
   if (fixed) {
     stats.accept_fixed += 1
-    log({ evt: "accept_fixed", key: tag, accept: fixed.original.slice(0, 80), json: fixed.jsonReplies })
+    log({ evt: "accept_fixed", key, accept: fixed.original.slice(0, 80), json: fixed.jsonReplies })
   }
-
   // Stateless: no session ids — each POST is self-contained.
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -221,32 +252,12 @@ async function handleMcpRequest(req: Request, res: Response, apiKey: string | nu
   await transport.handleRequest(req, res, req.body)
 }
 
-async function handlePlayRequest(req: Request, res: Response): Promise<void> {
-  const server = new Server(
-    { name: "playquiznow-play", title: "PlayQuizNow", version: SERVER_VERSION, websiteUrl: FRONTEND_URL },
-    { capabilities: { tools: {}, resources: {} } },
-  )
-  registerPlay(server, {
-    base: BASE_URL,
-    site: FRONTEND_URL,
-    onToolCall: (info) => {
-      stats.tool_calls += 1
-      if (!info.ok) stats.tool_errors += 1
-      log({ evt: "play_call", ...info })
-    },
-  })
-  const fixed = normalizeAccept(req)
-  if (fixed) stats.accept_fixed += 1
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: fixed?.jsonReplies ?? false,
-  })
-  res.on("close", () => {
-    transport.close()
-    server.close()
-  })
-  await server.connect(transport)
-  await transport.handleRequest(req, res, req.body)
+/** An error before the answer started must not leave the client waiting. */
+function failed(res: Response) {
+  return (e: unknown): void => {
+    log({ evt: "error", error: e instanceof Error ? e.message : String(e) })
+    if (!res.headersSent) res.status(500).json({ jsonrpc: "2.0", error: { code: -32603, message: "Internal error" }, id: null })
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -294,7 +305,8 @@ app.use((req, res, next) => {
 })
 
 // OAuth discovery (clients probe the MCP origin for these)
-app.get("/.well-known/oauth-protected-resource", (_req, res) => {
+// The form with the path is the one clients try first (RFC 9728).
+app.get(["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"], (_req, res) => {
   res.json(PROTECTED_RESOURCE_METADATA)
 })
 app.get("/.well-known/oauth-authorization-server", (_req, res) => {
@@ -311,20 +323,23 @@ app.get("/health", (_req, res) => {
   })
 })
 
-// Main endpoint: Authorization header carries the key.
+// Main endpoint. The Authorization header carries the key, when there is one.
 app.post("/mcp", (req, res) => {
-  void handleMcpRequest(req, res, extractBearer(req))
+  handleMcpRequest(req, res, extractBearer(req)).catch(failed(res))
 })
 
 // Players: no account, no key. Finding and playing public quizzes only.
 app.post("/play", (req, res) => {
-  void handlePlayRequest(req, res)
+  handlePlayRequest(req, res).catch(failed(res))
 })
 
 // Key-in-URL variant for clients without custom-header support
 // (claude.ai / ChatGPT custom connectors). The URL itself is the secret.
 app.post("/k/:key/mcp", (req, res) => {
-  void handleMcpRequest(req, res, extractBearer(req) ?? req.params.key)
+  const key = extractBearer(req) ?? req.params.key
+  // A mistyped key must be said at once, not turn into a visitor without an account.
+  if (!isKey(key)) return refuse(res, "Missing or invalid PlayQuizNow API key. Get a key at https://playquiznow.com/api-keys")
+  handleMcpRequest(req, res, key).catch(failed(res))
 })
 
 // Stateless server: no SSE resumption, no sessions to delete.
@@ -350,7 +365,7 @@ app.get("/", (_req, res) => {
     .send(
       "PlayQuizNow MCP server\n\n" +
         "Connect from claude.ai / ChatGPT / Cursor:\n" +
-        "  URL:  https://mcp.playquiznow.com/mcp   (OAuth — sign in when prompted)\n" +
+        "  URL:  https://mcp.playquiznow.com/mcp   (play without an account; sign in when prompted)\n" +
         "  or:   https://mcp.playquiznow.com/k/<your-api-key>/mcp\n\n" +
         "Get an API key: https://playquiznow.com/api-keys\n" +
         "Docs: https://playquiznow.com/integrations/mcp\n",

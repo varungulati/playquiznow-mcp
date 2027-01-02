@@ -2,56 +2,69 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>PlayQuizNow</title>
 <style>
+/* Light is the default; dark keeps the look of the quiz player on playquiznow.com. */
+:root{color-scheme:light;--card:linear-gradient(140deg,var(--color-background-primary,#fff) 45%,#eceafd 100%);--edge:var(--color-border-tertiary,#dedcd1);--text:var(--color-text-primary,#141413);--soft:var(--color-text-secondary,#3d3d3a);--panel:#f1f0fb;--tile:var(--color-background-primary,#fff);--tile-edge:#cfcdc4;--letter:#e7e5f8;--track:#e4e2f2;--right:#e3f5e6;--right-edge:#16a34a;--wrong:#fdeaea;--wrong-edge:#dc2626;--note:#eceafd;--focus:#4f46e5;--score:linear-gradient(90deg,#4f46e5,#a21caf)}
+:root[data-theme=dark]{color-scheme:dark;--card:linear-gradient(140deg,#111827 0%,#111827 50%,#1e1b4b 100%);--edge:transparent;--text:#f8fafc;--soft:#cbd5e1;--panel:rgba(31,41,55,.75);--tile:rgba(31,41,55,.8);--tile-edge:#374151;--letter:#374151;--track:#1f2937;--right:rgba(22,101,52,.55);--right-edge:#22c55e;--wrong:rgba(127,29,29,.55);--wrong-edge:#ef4444;--note:rgba(49,46,129,.5);--focus:#a5b4fc;--score:linear-gradient(90deg,#818cf8,#e879f9)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f8fafc;background:transparent}
-#card{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(140deg,#111827 0%,#111827 50%,#1e1b4b 100%);min-height:200px}
-.dot{position:absolute;border-radius:50%;opacity:.5;animation:float 7s ease-in-out infinite alternate;pointer-events:none}
+body{margin:0;font:16px/1.45 var(--font-sans,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);color:var(--text);background:transparent}
+#card{position:relative;overflow:hidden;border:1px solid var(--edge);border-radius:18px;background:var(--card);max-width:860px;margin:auto}
+.dot{position:absolute;border-radius:50%;opacity:.4;animation:float 7s ease-in-out infinite alternate;pointer-events:none}
 @keyframes float{to{transform:translate(14px,-18px)}}
-#bar{height:6px;background:#1f2937}
-#fill{height:100%;width:100%;background:#6366f1;border-radius:0 4px 4px 0;transition:width .25s linear}
+#bar{height:6px;background:var(--track)}
+#fill{height:100%;width:100%;background:#6366f1;border-start-end-radius:4px;border-end-end-radius:4px;transition:width .25s linear}
 #fill.low{background:#ef4444}
-header{display:flex;align-items:center;gap:8px;padding:12px 16px 0;font-size:13px;color:#cbd5e1}
+header{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 16px 0;font-size:13px;color:var(--soft)}
 header img{width:22px;height:22px}
-header b{color:#f8fafc;font-size:14px}
-header span:last-child{margin-inline-start:auto;font-variant-numeric:tabular-nums}
-main{position:relative;padding:14px 16px 18px}
+header b{color:var(--text);font-size:14px}
+#info{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#expand{display:grid;place-items:center;width:44px;height:44px;margin-inline-end:-12px;border:0;border-radius:10px;background:none;color:inherit}
+main{position:relative;padding:8px 16px 18px}
 h1{font-size:22px;line-height:1.25;margin:0 0 6px}
 h1:focus,h2:focus{outline:none}
-h2{font-size:18px;line-height:1.35;margin:0;padding:14px 16px;border-radius:14px;background:rgba(31,41,55,.75);white-space:pre-line}
-p{margin:0 0 14px;color:#cbd5e1}
-.cover{display:block;width:100%;max-height:200px;object-fit:cover;border-radius:14px;margin-bottom:14px}
-.pic{display:block;max-width:100%;max-height:220px;margin:12px auto 0;border-radius:12px}
+h2{font-size:18px;line-height:1.35;margin:0;padding:14px 16px;border-radius:14px;background:var(--panel);white-space:pre-line;overflow-wrap:anywhere}
+p{margin:0 0 14px;color:var(--soft)}
+.cover{display:block;width:100%;height:180px;object-fit:cover;border-radius:14px;margin-bottom:14px;background:var(--panel)}
+.pic{display:block;max-width:100%;max-height:200px;margin:12px auto 0;border:1px solid var(--tile-edge);border-radius:12px}
 .grid{display:grid;gap:12px}
-@media(min-width:620px){.grid.two{grid-template-columns:1fr 1fr;align-items:center}}
 .answers{display:grid;gap:8px}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}
-.answer{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 12px;text-align:start;border:1px solid #374151;border-radius:14px;background:rgba(31,41,55,.8);transition:transform .12s,border-color .12s}
-.answer:not(:disabled):hover{border-color:#818cf8;transform:translateY(-1px)}
-.answer:disabled{cursor:default}
-.answer i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#374151;font:700 13px/1 system-ui;font-style:normal}
+button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.answer{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:9px 12px;text-align:start;border:1px solid var(--tile-edge);border-radius:14px;background:var(--tile);overflow-wrap:anywhere;transition:transform .12s,border-color .12s}
+@media(hover:hover){.answer:not(:disabled):hover{border-color:#6366f1;transform:translateY(-1px)}}
+.answer:disabled{cursor:default;color:inherit}
+.answer i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--letter);font:700 13px/1 system-ui;font-style:normal}
 .answer img{max-height:90px;max-width:60%;border-radius:8px}
-.right{border-color:#22c55e;background:rgba(22,101,52,.55)}.right i{background:#16a34a}
-.wrong{border-color:#ef4444;background:rgba(127,29,29,.55)}.wrong i{background:#dc2626}
+.right{border-color:var(--right-edge);background:var(--right)}.right i{background:#15803d;color:#fff}
+.wrong{border-color:var(--wrong-edge);background:var(--wrong)}.wrong i{background:#dc2626;color:#fff}
 .faded{opacity:.55}
-.note{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(49,46,129,.5)}
+.note{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--note)}
 .note b{display:block;font-size:17px;margin-bottom:2px}
 .note p{margin:0;font-size:14.5px;white-space:pre-line}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
 .main,.ghost{min-height:46px;padding:10px 20px;border-radius:12px;font-weight:700}
-.main{border:0;background:linear-gradient(90deg,#6366f1,#9333ea);color:#fff}
-.ghost{border:1px solid #4b5563;background:transparent}
-input{font:inherit;width:100%;min-height:50px;padding:10px 14px;color:#f8fafc;background:#1f2937;border:1px solid #4b5563;border-radius:12px}
-.score{font-size:52px;line-height:1;font-weight:800;margin:6px 0;background:linear-gradient(90deg,#818cf8,#e879f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.main{border:0;background:linear-gradient(90deg,#4f46e5,#9333ea);color:#fff}
+.ghost{border:1px solid var(--tile-edge);background:transparent}
+.link{min-height:44px;padding:8px;border:0;background:none;text-decoration:underline;text-underline-offset:3px;color:var(--soft)}
+input{font:inherit;width:100%;min-height:50px;padding:10px 14px;color:var(--text);background:var(--tile);border:1px solid var(--tile-edge);border-radius:12px}
+.score{width:fit-content;font-size:52px;line-height:1.1;font-weight:800;margin:4px 0;background:var(--score);-webkit-background-clip:text;background-clip:text;color:transparent}
 .marks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
-.marks span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;background:#dc2626}
-.marks .ok{background:#16a34a}.marks .poll{background:#4b5563}
+.marks span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;background:#dc2626}
+.marks .ok{background:#15803d}.marks .poll{background:#4b5563}
+.bone{height:48px;margin-top:8px;border-radius:14px;background:var(--panel);animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+.hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .bit{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:fall 2.4s ease-in forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(560px) rotate(560deg);opacity:0}}
+@media(min-width:620px){.two{grid-template-columns:1fr 1fr;align-items:center}}
+/* One column: after an answer only the tiles that matter stay, so the next button is in reach. */
+@media(max-width:619px){.faded{display:none}}
+.tight .pic{max-height:110px}.tight .cover{height:110px}.tight .answer{min-height:44px;padding-block:6px}.tight h2{padding-block:10px;font-size:17px}
+.tighter .pic{display:none}.tighter .note p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bit{display:none}}
 </style>
 </head>
@@ -61,23 +74,38 @@ input{font:inherit;width:100%;min-height:50px;padding:10px 14px;color:#f8fafc;ba
 <div class="dot" style="width:9px;height:9px;background:#06b6d4;bottom:12%;left:38%"></div>
 <div class="dot" style="width:14px;height:14px;background:#db2777;bottom:26%;right:5%"></div>
 <div id="bar"><div id="fill"></div></div>
-<header><img alt="" src="data:image/png;base64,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"><b>PlayQuizNow</b><span id="info"></span></header>
-<main id="main"><p role="status">Getting your quiz ready...</p></main>
+<header><img alt="" src="data:image/png;base64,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"><b dir="ltr">PlayQuizNow</b><span id="info"></span><button id="expand" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button></header>
+<main id="main"><h1 id="early"></h1><div class="bone"></div><div class="bone"></div><div class="bone"></div><p class="hush" role="status" id="wait"></p></main>
 </div>
+<script type="application/json" id="words">__WORDS__</script>
 <script>
 (() => {
 'use strict'
 const API = '__API__', SITE = '__SITE__'
 const $ = id => document.getElementById(id)
-const main = $('main'), info = $('info'), fill = $('fill')
+const root = document.documentElement, main = $('main'), info = $('info'), fill = $('fill')
+
+// ---- Words, in the language of the chat app ----
+const WORDS = JSON.parse($('words').textContent)
+let lang = 'en'
+const t = (key, values = {}) => (WORDS[lang][key] || WORDS.en[key]).replace(/\{(\w)\}/g, (_, k) => values[k])
+const speak = locale => {
+  const code = String(locale || navigator.language || 'en').toLowerCase().split('-')[0]
+  lang = WORDS[code] ? code : { hr: 'bs', sr: 'bs', tl: 'fil' }[code] || 'en'
+  root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'
+  if ($('wait')) $('wait').textContent = t('loading')
+  $('expand').setAttribute('aria-label', t('expand')); $('expand').title = t('expand')
+}
+
 // ---- Talking to the chat app (MCP Apps, JSON-RPC over postMessage) ----
-const waiting = new Map(); let nextId = 1, caps = {}
+const waiting = new Map(); let nextId = 1, caps = {}, host = {}
 const post = m => parent.postMessage({ jsonrpc: '2.0', ...m }, '*')
 const ask = (method, params) => new Promise((ok, no) => {
   const id = nextId++; waiting.set(id, { ok, no }); post({ id, method, params })
-  setTimeout(() => { if (waiting.delete(id)) no(new Error('timeout')) }, 20000)
+  setTimeout(() => { if (waiting.delete(id)) no(new Error('timeout')) }, 30000)
 })
 let input = null, quiz = null
+let timer = 0, index = 0, given = [], started = false, ends = 0, closed = true
 addEventListener('message', e => {
   if (e.source !== parent) return
   const m = e.data
@@ -86,25 +114,56 @@ addEventListener('message', e => {
     const w = waiting.get(m.id); if (!w) return
     waiting.delete(m.id); m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); return
   }
-  if (m.method === 'ui/notifications/tool-input') input = m.params && m.params.arguments
-  else if (m.method === 'ui/notifications/tool-result') void receive(m.params || {})
+  const p = m.params || {}
+  if (m.method === 'ui/notifications/tool-input') { input = p.arguments; early(input) }
+  else if (m.method === 'ui/notifications/tool-input-partial') early(p.arguments)
+  else if (m.method === 'ui/notifications/tool-result') void receive(p)
   else if (m.method === 'ui/notifications/tool-cancelled') problem('The quiz was cancelled.')
+  else if (m.method === 'ui/notifications/host-context-changed') context(p)
   else if (m.method === 'ui/resource-teardown' || m.method === 'ping') { if (m.method !== 'ping') clearInterval(timer); post({ id: m.id, result: {} }) }
   else if (m.id !== undefined) post({ id: m.id, error: { code: -32601, message: 'Method not found' } })
 })
+const early = args => { if ($('early') && args && typeof args.title === 'string') $('early').textContent = args.title }
+
+// What the app tells about itself: theme, colours, language, size, safe edges.
+function context(c) {
+  host = { ...host, ...c }
+  if (c.theme) root.dataset.theme = c.theme
+  for (const [k, v] of Object.entries((c.styles && c.styles.variables) || {})) if (v && k.startsWith('--')) root.style.setProperty(k, v)
+  const fonts = c.styles && c.styles.css && c.styles.css.fonts
+  if (fonts && !$('fonts')) { const s = document.createElement('style'); s.id = 'fonts'; s.textContent = fonts; document.head.append(s) }
+  if (c.locale) speak(c.locale)
+  const i = host.safeAreaInsets
+  if (i) document.body.style.padding = ['top', 'right', 'bottom', 'left'].map(k => (Number(i[k]) || 0) + 'px').join(' ')
+  $('expand').hidden = !(host.availableDisplayModes || []).includes('fullscreen') || host.displayMode === 'fullscreen'
+  fit()
+}
+if (matchMedia('(prefers-color-scheme: dark)').matches) root.dataset.theme = 'dark'
+speak()
+$('expand').onclick = () => void ask('ui/request-display-mode', { mode: 'fullscreen' }).then(r => r && r.mode && context({ displayMode: r.mode })).catch(() => {})
+
+// Inline cards are cut off at the app's maximum height, so a tall card gets tighter first.
 let lastHeight = 0
-new ResizeObserver(() => {
-  const height = Math.ceil($('card').getBoundingClientRect().height)
+function fit() {
+  const most = host.displayMode === 'fullscreen' ? 0 : (host.containerDimensions || {}).maxHeight
+  const tooTall = () => most && document.body.offsetHeight > most
+  root.classList.remove('tight', 'tighter')
+  if (tooTall()) root.classList.add('tight')
+  // Once a question is answered its picture can go, so that the next button is never cut off.
+  if (tooTall() && closed && started) root.classList.add('tighter')
+  const height = Math.ceil(document.body.getBoundingClientRect().height)
   if (height !== lastHeight) { lastHeight = height; post({ method: 'ui/notifications/size-changed', params: { width: innerWidth, height } }) }
-}).observe($('card'))
-ask('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'PlayQuizNow', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline'] } })
-  .then(r => { caps = (r && r.hostCapabilities) || {}; post({ method: 'ui/notifications/initialized', params: {} }) })
+}
+new ResizeObserver(() => fit()).observe($('card'))
+
+ask('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'PlayQuizNow', version: '2.0.0' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } })
+  .then(r => { caps = (r && r.hostCapabilities) || {}; context((r && r.hostContext) || {}); post({ method: 'ui/notifications/initialized', params: {} }); lastHeight = 0; fit() })
   .catch(() => problem('This chat app could not open the quiz.'))
 
 const loadByCode = async code => {
   const r = await ask('tools/call', { name: 'load_quiz', arguments: { code } })
-  const q = r && r._meta && r._meta.quiz || r && r.structuredContent && r.structuredContent.quiz
-  if (!q) throw new Error((r && r.content && r.content[0] && r.content[0].text) || 'not loaded')
+  const q = r && r._meta && r._meta.quiz
+  if (!q) throw new Error((r && r.isError && r.content && r.content[0] && r.content[0].text) || 'This quiz could not be opened.')
   return q
 }
 async function receive(result) {
@@ -121,51 +180,55 @@ async function receive(result) {
 }
 
 // ---- Drawing. Text always goes in as text, never as HTML. ----
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; n.dir = text ? 'auto' : n.dir; return n }
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) { n.textContent = text; if (text) n.dir = 'auto' } return n }
 const btn = (cls, text, go) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b }
 const pic = (src, cls, alt) => { const i = el('img', cls); i.src = src; i.alt = alt; i.onerror = () => i.remove(); return i }
-const show = (...nodes) => { main.replaceChildren(...nodes); const h = main.querySelector('h1,h2'); if (h && started) { h.tabIndex = -1; h.focus({ preventScroll: true }) } }
+const show = (...nodes) => { main.replaceChildren(...nodes); const h = main.querySelector('h1,h2'); if (h && started) { h.tabIndex = -1; h.focus({ preventScroll: true }) } fit() }
 const problem = text => { clearInterval(timer); show(Object.assign(el('p', '', text), { role: 'alert' })) }
-let timer = 0, index = 0, given = [], started = false, ends = 0, closed = true
 const points = () => Math.round(given.reduce((s, g) => s + g.points, 0) * 100) / 100
-const count = n => n === 1 ? '1 question' : n + ' questions'
+const isPoll = q => q.kind === 'poll'
 
 function cover() {
-  // Arabic, Hebrew, Persian and Urdu quizzes read from the right.
+  // Arabic, Hebrew, Persian and Urdu quizzes read from the right, whatever the app's language.
   main.dir = /^[^\p{L}]*[\u0590-\u08ff\ufb1d-\ufefc]/u.test(quiz.title) ? 'rtl' : 'ltr'
   started = false; index = 0; given = []; fill.style.width = '100%'; fill.className = ''
-  info.textContent = count(quiz.questions.length)
-  const h = el('h1', '', quiz.title)
-  const row = el('div', 'row'); row.append(btn('main', 'Start quiz', () => { started = true; question() }))
-  const parts = [h]
+  info.textContent = t('count', { n: quiz.questions.length })
+  const row = el('div', 'row'); row.append(btn('main', t('start'), () => { started = true; question() }))
+  const parts = [el('h1', '', quiz.title)]
   if (quiz.image) parts.unshift(pic(quiz.image, 'cover', ''))
   if (quiz.description) parts.push(el('p', '', quiz.description))
   show(...parts, row)
+  preload(quiz.questions[0])
 }
+const preload = q => { if (q && q.picture) new Image().src = q.picture }
+const progress = () => { info.textContent = `${index + 1} / ${quiz.questions.length}  ·  \u2605 ${points()}` }
 
 function question() {
-  const q = quiz.questions[index]; closed = false
-  info.textContent = `${index + 1} / ${quiz.questions.length}  ·  ${points()} pts`
+  const q = quiz.questions[index]; closed = false; progress()
   const left = el('div'); left.append(el('h2', '', q.text))
-  if (q.picture) left.append(pic(q.picture, 'pic', 'Picture for this question'))
+  if (q.picture) left.append(pic(q.picture, 'pic', ''))
   const right = el('div', 'answers')
   if (q.kind === 'text_answer') {
-    const f = el('form', 'answers'), i = el('input'); i.placeholder = 'Type your answer'; i.setAttribute('aria-label', 'Your answer'); i.autocomplete = 'off'; i.maxLength = 200
-    const b = el('button', 'main', 'Answer'); f.append(i, b)
+    const f = el('form', 'answers'), i = el('input'); i.placeholder = t('type'); i.setAttribute('aria-label', t('type')); i.autocomplete = 'off'; i.maxLength = 200
+    f.append(i, el('button', 'main', t('submit')))
     f.onsubmit = e => { e.preventDefault(); if (i.value.trim()) answer(null, i.value.trim()) }
     right.append(f)
   } else q.answers.forEach((a, n) => {
-    const b = btn('answer', '', () => answer(a)); b.dataset.id = a.id
+    const b = btn('answer', undefined, () => answer(a)); b.dataset.id = a.id
     b.append(el('i', '', String.fromCharCode(65 + n)))
-    if (a.picture) b.append(pic(a.picture, '', a.text || 'Picture ' + (n + 1)))
+    if (a.picture) b.append(pic(a.picture, '', a.text || String.fromCharCode(65 + n)))
     if (a.text) b.append(el('span', '', a.text))
     right.append(b)
   })
   const grid = el('div', 'grid two'); grid.append(left, right)
   const note = el('div'); note.id = 'note'; note.setAttribute('role', 'status')
   show(grid, note)
-  ends = Date.now() + q.seconds * 1000
-  clearInterval(timer); timer = setInterval(tick, 250); tick()
+  preload(quiz.questions[index + 1])
+  clearInterval(timer); ends = Infinity; fill.style.width = '100%'; fill.className = ''
+  const go = () => { if (ends !== Infinity || closed || quiz.questions[index] !== q) return; ends = Date.now() + q.seconds * 1000; timer = setInterval(tick, 250); tick() }
+  // The clock waits for the picture, but not for ever.
+  const image = left.querySelector('img')
+  if (image && !image.complete) { image.addEventListener('load', go); image.addEventListener('error', go); setTimeout(go, 5000) } else go()
 }
 function tick() {
   const q = quiz.questions[index], left = Math.max(0, ends - Date.now())
@@ -176,10 +239,10 @@ const same = (a, b) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCa
 function answer(a, text = '') {
   if (closed) return
   closed = true; clearInterval(timer)
-  const q = quiz.questions[index], poll = q.kind === 'poll'
+  const q = quiz.questions[index], poll = isPoll(q)
   const ok = a ? a.isCorrect : Boolean(text) && same(text, q.correctText)
-  given.push({ id: q.id, answerId: a ? a.id : null, text, ok, poll, points: ok || poll && a ? q.points : -q.penalty, seconds: Math.min(q.seconds, Math.round(q.seconds - Math.max(0, ends - Date.now()) / 1000)) })
-  info.textContent = `${index + 1} / ${quiz.questions.length}  ·  ${points()} pts`
+  given.push({ q, id: q.id, answerId: a ? a.id : null, text, said: a ? a.text : text, ok, poll, points: poll ? (a ? q.points : 0) : ok ? q.points : -q.penalty, seconds: ends === Infinity ? 0 : Math.min(q.seconds, Math.round(q.seconds - Math.max(0, ends - Date.now()) / 1000)) })
+  progress()
   main.querySelectorAll('.answer').forEach(b => {
     b.disabled = true
     const x = q.answers.find(y => String(y.id) === b.dataset.id), mine = a && x.id === a.id
@@ -187,40 +250,50 @@ function answer(a, text = '') {
   })
   main.querySelectorAll('input,form button').forEach(n => { n.disabled = true })
   const box = el('div', 'note')
-  box.append(el('b', '', poll ? 'Thanks for voting!' : ok ? 'Correct!' : a || text ? 'Not this time' : "Time's up!"))
-  if (q.kind === 'text_answer' && !ok) box.append(el('p', '', 'Answer: ' + q.correctText))
+  box.append(el('b', '', poll && a ? t('voted') : ok ? t('correct') : a || text ? t('wrong') : t('timeout')))
+  if (q.kind === 'text_answer' && !ok) box.append(el('p', '', t('answer', { a: q.correctText })))
   if (q.explanation) box.append(el('p', '', q.explanation))
   const last = index + 1 === quiz.questions.length, row = el('div', 'row')
-  const next = btn('main', last ? 'See my score' : 'Next question', () => { if (last) finish(); else { index++; question() } })
-  row.append(next); $('note').append(box, row); next.focus({ preventScroll: true })
+  const next = btn('main', last ? t('results') : t('next'), () => { if (last) void finish(); else { index++; question() } })
+  row.append(next); $('note').append(box, row); next.focus({ preventScroll: true }); fit()
 }
+const rightAnswer = q => q.kind === 'text_answer' ? q.correctText : q.answers.filter(a => a.isCorrect).map(a => a.text || 'the right picture').join(' / ')
+
 async function finish() {
   const scored = given.filter(g => !g.poll), right = scored.filter(g => g.ok).length, share = scored.length ? right / scored.length : 1
-  fill.style.width = '0'; info.textContent = points() + ' pts'
+  fill.style.width = '0'; info.textContent = ''
   const marks = el('div', 'marks'); marks.setAttribute('aria-hidden', 'true')
-  given.forEach(g => marks.append(el('span', g.poll ? 'poll' : g.ok ? 'ok' : '', g.poll ? '·' : g.ok ? '✓' : '✗')))
+  given.forEach(g => marks.append(el('span', g.poll ? 'poll' : g.ok ? 'ok' : '', g.poll ? '\u00b7' : g.ok ? '\u2713' : '\u2717')))
   const row = el('div', 'row')
-  row.append(btn('main', 'Play again', again))
-  if (caps.message) row.append(btn('ghost', 'Another quiz', () => void ask('ui/message', { role: 'user', content: [{ type: 'text', text: 'Give me another PlayQuizNow quiz.' }] }).catch(() => {})))
-  if (caps.openLinks) row.append(btn('ghost', quiz.code ? 'Play it with friends' : 'Open PlayQuizNow', () => void ask('ui/open-link', { url: quiz.code ? `${SITE}/quiz/${quiz.code}` : SITE }).catch(() => {})))
-  show(el('h1', '', share === 1 ? 'Perfect!' : share >= .7 ? 'Great job!' : share >= .4 ? 'Good try!' : 'Keep practising!'),
-    el('div', 'score', `${right} / ${scored.length}`), el('p', '', quiz.title), marks, row)
+  row.append(btn('main', t('again'), () => void again()))
+  if (caps.message) row.append(btn('ghost', t('another'), () => void ask('ui/message', { role: 'user', content: [{ type: 'text', text: t('askAnother') }] }).catch(() => {})))
+  if (caps.openLinks && quiz.code) row.append(btn('link', t('friends'), () => void ask('ui/open-link', { url: `${SITE}/quiz/${quiz.code}` }).catch(() => {})))
+  const score = el('div', 'score', scored.length ? `${right} / ${scored.length}` : t('voted')); score.dir = 'ltr'
+  show(el('h1', '', share === 1 ? t('perfect') : share >= .7 ? t('great') : share >= .4 ? t('good') : t('keep')), score, el('p', '', quiz.title), marks, row)
   if (share >= .7) for (let i = 0; i < 40; i++) { const b = el('div', 'bit'); b.style.cssText = `left:${Math.random() * 100}%;background:${['#6366f1', '#e879f9', '#22c55e', '#eab308', '#06b6d4'][i % 5]};animation-delay:${Math.random() * .7}s`; $('card').append(b); setTimeout(() => b.remove(), 3400) }
-  if (caps.updateModelContext) ask('ui/update-model-context', { content: [{ type: 'text', text: `The user finished the quiz "${quiz.title}": ${right} of ${scored.length} correct.` }] }).catch(() => {})
-  if (!quiz.claim) return
-  const claim = quiz.claim; quiz.claim = ''
-  // Sent from the player's own browser: the API limits plays by address.
-  let saved = false
+  // Now that the quiz is over, the assistant may know the questions, so "explain number 3" works.
+  if (caps.updateModelContext) {
+    const missed = scored.filter(g => !g.ok).map(g => `- ${g.q.text} The user said: ${g.said || 'nothing, time ran out'}. Right answer: ${rightAnswer(g.q)}.`)
+    const text = `The user finished the quiz "${quiz.title}": ${right} of ${scored.length} correct.` + (missed.length ? `\nMissed:\n${missed.join('\n')}` : '')
+    ask('ui/update-model-context', { content: [{ type: 'text', text: text.slice(0, 6000) }] }).catch(() => {})
+  }
+  if (!quiz.code) return
+  if (!await save()) { row.after(Object.assign(el('p', '', t('notSaved')), { role: 'status' })); fit() }
+}
+// Sent from the player's own browser, because the API limits plays by address.
+async function save() {
+  const answers = given.map(g => ({ question_id: g.id, answer_id: g.answerId, answer_text: g.text, time_taken: g.seconds }))
+  const send = claim => fetch(API + '/api/v1/widget/submit/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim, answers }) })
   try {
-    const r = await fetch(API + '/api/v1/widget/submit/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ claim, answers: given.map(g => ({ question_id: g.id, answer_id: g.answerId, answer_text: g.text, time_taken: g.seconds })) }) })
-    saved = r.ok
-  } catch { /* said below */ }
-  if (!saved) row.after(el('p', '', 'Your score could not be saved on PlayQuizNow.'))
+    let r = await send(quiz.claim)
+    // The ticket works once and for four hours: an old chat that is opened again needs a new one.
+    if (r.status === 400 || r.status === 401) r = await send((await loadByCode(quiz.code)).claim)
+    return r.ok
+  } catch { return false }
 }
 async function again() {
-  // A saved score uses up the quiz's ticket; a new round needs a new one.
-  if (quiz.code) { try { quiz = await loadByCode(quiz.code) } catch { /* play it unsaved */ } }
+  if (quiz.code) { try { quiz = await loadByCode(quiz.code) } catch { /* the same questions again; save() asks for a new ticket */ } }
+  else quiz.questions.forEach(q => q.answers.sort(() => Math.random() - .5))
   cover()
 }
 })()

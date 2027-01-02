@@ -1,6 +1,6 @@
 {
   "name": "playquiznow-mcp",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "MCP server for PlayQuizNow — create and manage quizzes from AI tools like Claude Desktop",
   "type": "module",
   "main": "./dist/index.js",
@@ -13,9 +13,10 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc && cp src/play-widget.html dist/ && chmod +x dist/index.js",
+    "build": "tsc && cp src/play-widget.html src/play-strings.json src/icon.png dist/ && chmod +x dist/index.js",
     "prepare": "npm run build",
     "prepublishOnly": "npm run build",
+    "test": "npm run build && node --test test/*.test.mjs",
     "start": "node dist/index.js",
     "start:http": "node dist/http-server.js"
   },

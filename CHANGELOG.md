@@ -4,6 +4,14 @@ All notable changes to `playquiznow-mcp` are documented here.
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] — 2027-01-02
+
+### Added
+- **Play quizzes in the chat, without an account** (hosted server): `find_quizzes`, `play_quiz`, `play_new_quiz` and a playable quiz card (MCP Apps) in light and dark and in 21 languages.
+
+### Changed
+- The hosted server asks for sign-in only when a tool needs a PlayQuizNow account. Connecting, listing tools and playing work without it.
+
 ## [0.4.0] — 2026-05-06
 
 ### Added
