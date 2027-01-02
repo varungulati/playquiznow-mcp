@@ -4,6 +4,11 @@ All notable changes to `playquiznow-mcp` are documented here.
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] — 2027-01-02
+
+### Changed
+- The play tools say more plainly when the quiz card fits ("quiz me on capitals", "let's play trivia") and when it does not (questions wanted as text).
+
 ## [0.10.0] — 2027-01-02
 
 ### Added

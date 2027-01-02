@@ -31,13 +31,13 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js"
 import { PlayQuizNowClient } from "./client.js"
 import { TOOLS, callQuizTool } from "./tools/quiz.js"
-import { callsAccountTool, registerPlay } from "./play.js"
+import { PLAY_INSTRUCTIONS, callsAccountTool, registerPlay } from "./play.js"
 
 const PORT = Number(process.env.PORT || 8300)
 const BASE_URL = (process.env.PLAYQUIZNOW_BASE_URL ?? "https://api.playquiznow.com").replace(/\/+$/, "")
 const MCP_ORIGIN = process.env.MCP_ORIGIN ?? "https://mcp.playquiznow.com"
 const FRONTEND_URL = process.env.FRONTEND_URL ?? "https://playquiznow.com"
-const SERVER_VERSION = "0.10.0"
+const SERVER_VERSION = "0.10.1"
 const startedAt = Date.now()
 
 // OAuth discovery documents. The authorization server lives on the Django
@@ -203,8 +203,7 @@ async function handleMcpRequest(req: Request, res: Response, apiKey: string | nu
     {
       capabilities: { tools: {}, resources: {} },
       instructions:
-        "find_quizzes, play_quiz and play_new_quiz let the user play a quiz in the chat and work without sign-in. " +
-        "The other tools create and manage quizzes in the user's own PlayQuizNow account and ask for sign-in.",
+        PLAY_INSTRUCTIONS + " The other tools create and manage quizzes in the user's own PlayQuizNow account and ask for sign-in.",
     },
   )
   const client = new PlayQuizNowClient(BASE_URL, apiKey ?? "")

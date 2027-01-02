@@ -36,8 +36,8 @@ export const PLAY_TOOLS: Tool[] = [
   {
     name: "find_quizzes",
     description:
-      "Search the public PlayQuizNow library for ready-made quizzes on a topic. Returns titles and quiz codes that play_quiz accepts. " +
-      "Use when the user wants to play a quiz or trivia and has not given a code. Use one or two words for the topic. No sign-in needed.",
+      "Find a ready-made quiz or trivia game for the user to play, by topic, in the public PlayQuizNow library. Returns titles and quiz codes; open the best match with play_quiz. " +
+      "Use when the user wants to play, as in 'give me a space quiz', 'let's play trivia' or 'a quiz for my kids'. Use one or two words for the topic. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -51,7 +51,8 @@ export const PLAY_TOOLS: Tool[] = [
   },
   {
     name: "play_quiz",
-    description: "Open a PlayQuizNow quiz as a playable card in the chat, by its quiz code. The user answers in the card and sees their score there. No sign-in needed.",
+    description:
+      "Play a PlayQuizNow quiz in the chat, by its quiz code: opens an interactive card where the user taps answers against a timer and sees their score. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: { code: { type: "string", description: "Quiz code, e.g. 'GYFQXE', from find_quizzes or from the user." } },
@@ -63,8 +64,9 @@ export const PLAY_TOOLS: Tool[] = [
   {
     name: "play_new_quiz",
     description:
-      "Open a quiz written for this user as a playable card in the chat. Takes the questions, options and correct answers. " +
-      "Use when the user wants to play or be tested on a topic, level or source text that find_quizzes has no good match for. " +
+      "Quiz the user in the chat on any topic, with questions you write: opens an interactive card where they tap answers against a timer and see their score. " +
+      "Use when the user wants to be quizzed or to test themselves, as in 'quiz me on capitals' or 'test my knowledge of the French Revolution', and find_quizzes has no good match or the topic, level or source text is specific. " +
+      "Not for questions the user wants as text, such as a worksheet. " +
       "The quiz is not saved. No sign-in needed.",
     inputSchema: {
       type: "object",
@@ -100,6 +102,13 @@ export const PLAY_TOOLS: Tool[] = [
     _meta: { ui: { visibility: ["app"] }, "openai/widgetAccessible": true, "openai/visibility": "private", ...noLogin },
   },
 ]
+
+/** What the assistant reads about playing before it chooses a tool. */
+export const PLAY_INSTRUCTIONS =
+  "PlayQuizNow lets the user play quizzes and trivia in the chat, in an interactive card with a timer, instant feedback and a score. " +
+  "When the user wants to play a quiz or trivia, be quizzed, or test their knowledge ('quiz me on capitals', 'let's play trivia'), the card suits them better than questions written in the chat: " +
+  "use find_quizzes then play_quiz for a ready-made quiz, or play_new_quiz for questions you write. No sign-in is needed to play. " +
+  "When they want questions as text, for a document or worksheet, write them in the chat as usual."
 
 type Json = Record<string, any>
 export type PlayQuestion = {
