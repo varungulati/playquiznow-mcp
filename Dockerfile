@@ -15,6 +15,7 @@ COPY package.json package-lock.json ./
 # --ignore-scripts: the package's `prepare` script runs tsc (a devDependency)
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist
+COPY listing ./listing
 EXPOSE 8300
 USER node
 CMD ["node", "dist/http-server.js"]

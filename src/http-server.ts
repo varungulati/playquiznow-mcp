@@ -24,6 +24,7 @@
  *   PLAYQUIZNOW_BASE_URL  — backend API (default https://api.playquiznow.com)
  */
 
+import { fileURLToPath } from "node:url"
 import { readFileSync } from "node:fs"
 import express from "express"
 import type { Request, Response } from "express"
@@ -37,7 +38,7 @@ const PORT = Number(process.env.PORT || 8300)
 const BASE_URL = (process.env.PLAYQUIZNOW_BASE_URL ?? "https://api.playquiznow.com").replace(/\/+$/, "")
 const MCP_ORIGIN = process.env.MCP_ORIGIN ?? "https://mcp.playquiznow.com"
 const FRONTEND_URL = process.env.FRONTEND_URL ?? "https://playquiznow.com"
-const SERVER_VERSION = "0.10.1"
+const SERVER_VERSION = "0.10.2"
 const startedAt = Date.now()
 
 // OAuth discovery documents. The authorization server lives on the Django
@@ -311,6 +312,9 @@ app.get(["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-
 app.get("/.well-known/oauth-authorization-server", (_req, res) => {
   res.json(AUTHORIZATION_SERVER_METADATA)
 })
+
+// Pictures of the quiz card for the connector's page in Claude's directory.
+app.use("/listing", express.static(fileURLToPath(new URL("../listing", import.meta.url)), { index: false, maxAge: "1d" }))
 
 app.get("/health", (_req, res) => {
   res.json({

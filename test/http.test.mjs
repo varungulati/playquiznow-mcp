@@ -104,3 +104,20 @@ test("a quiz that cannot be opened says why", async () => {
   assert.match(await text({ code: "!" }), /not a quiz code/)
   assert.match(await text({ title: "x", questions: [{ question: "a", options: ["b", "c"], correct_option: 5 }] }, "play_new_quiz"), /Question 1/)
 })
+
+// The directory asks that a description says what a tool does, and gives no orders about other tools.
+test("tool descriptions give no orders about other tools", async () => {
+  const { tools } = (await read(await post("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }))).result
+  const names = tools.map((t) => t.name).join("|")
+  const order = new RegExp(`\\b(call|use|open|pass|then)\\b[^.;]{0,60}\\b(${names})\\b|write the questions yourself|tell the user`, "i")
+  for (const tool of tools) assert.doesNotMatch(tool.description, order, tool.name)
+})
+
+test("the directory pictures are served, and nothing else from that folder's neighbours", async () => {
+  for (const name of ["1-start", "2-question", "3-answer", "4-score"]) {
+    const picture = await fetch(`${origin}/listing/${name}.png`)
+    assert.equal(picture.status, 200)
+    assert.equal(picture.headers.get("content-type"), "image/png")
+  }
+  assert.equal((await fetch(`${origin}/listing/..%2fpackage.json`)).status >= 400, true)
+})

@@ -4,6 +4,11 @@ All notable changes to `playquiznow-mcp` are documented here.
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.10.2] — 2027-01-02
+
+### Changed
+- Tool descriptions state what each tool does and returns, without orders about other tools, as Claude's directory asks.
+
 ## [0.10.1] — 2027-01-02
 
 ### Changed
