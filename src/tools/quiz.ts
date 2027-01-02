@@ -610,7 +610,7 @@ const SET_QUESTION_IMAGES_SCHEMA = {
 const LIBRARY_CATEGORIES =
   "kids-family, language-learning, holidays-occasions, geography, science, movies-tv, music, sports, history, business, technology, general-knowledge"
 
-const TOOLS: Tool[] = [
+export const TOOLS: Tool[] = [
   {
     name: "translate_quizzes",
     description:
@@ -1426,16 +1426,13 @@ export interface ToolCallInfo {
   error?: string
 }
 
-export function registerQuizTools(
-  server: Server,
+/** Runs one account tool. A failure comes back as a text result, never as an exception. */
+export async function callQuizTool(
   client: PlayQuizNowClient,
+  name: string,
+  args: Record<string, any>,
   onToolCall?: (info: ToolCallInfo) => void,
-): void {
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }))
-
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: rawArgs } = request.params
-    const args = (rawArgs ?? {}) as Record<string, any>
+): Promise<{ content: any }> {
     const startedAt = Date.now()
 
     const run = async (): Promise<{ content: any }> => {
@@ -1485,5 +1482,16 @@ export function registerQuizTools(
       onToolCall?.({ tool: name, ms: Date.now() - startedAt, ok: false, error: message })
       return { content: [{ type: "text", text: `Error (${errorType}): ${message}` }] }
     }
-  })
+}
+
+export function registerQuizTools(
+  server: Server,
+  client: PlayQuizNowClient,
+  onToolCall?: (info: ToolCallInfo) => void,
+): void {
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }))
+
+  server.setRequestHandler(CallToolRequestSchema, async (request) =>
+    callQuizTool(client, request.params.name, (request.params.arguments ?? {}) as Record<string, any>, onToolCall),
+  )
 }

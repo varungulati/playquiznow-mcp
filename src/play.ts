@@ -1,10 +1,10 @@
 /**
  * Playing quizzes inside the chat (Claude, ChatGPT and other MCP Apps clients).
  *
- * Served without sign-in at /play: anyone can ask for a quiz and play it. The
- * quiz card is an MCP Apps resource (play-widget.html). Questions travel in
- * `_meta`, which goes to the card and not to the model, so the assistant
- * cannot give the answers away.
+ * These tools need no sign-in, at /mcp (next to the account tools) and at /play
+ * (on their own). The quiz card is an MCP Apps resource (play-widget.html).
+ * Questions travel in `_meta`, which goes to the card and not to the model, so
+ * the assistant cannot give the answers away.
  */
 
 import { readFileSync } from "node:fs"
@@ -19,8 +19,12 @@ import {
 } from "@modelcontextprotocol/sdk/types.js"
 
 const MEDIA_ORIGIN = "https://quiznow.s3.ap-south-1.amazonaws.com"
+/** Claude lends the card its own font from here. */
+const CLAUDE_FONTS = "https://assets.claude.ai"
 /** Hosts cache the card by this address: raise the number when the HTML changes. */
-export const WIDGET_URI = "ui://playquiznow/quiz-v1.html"
+export const WIDGET_URI = "ui://playquiznow/quiz-v2.html"
+/** Old chats still ask for the version they were made with; they get today's card. */
+const ANY_WIDGET_URI = /^ui:\/\/playquiznow\/quiz-v\d+\.html$/
 const WIDGET_MIME = "text/html;profile=mcp-app"
 const CODE = /^[A-Z0-9]{4,6}$/
 
@@ -33,7 +37,7 @@ export const PLAY_TOOLS: Tool[] = [
     name: "find_quizzes",
     description:
       "Search the public PlayQuizNow library for ready-made quizzes on a topic. Returns titles and quiz codes that play_quiz accepts. " +
-      "Use when the user wants a quiz or trivia and has not given a code. Use one or two words for the topic.",
+      "Use when the user wants to play a quiz or trivia and has not given a code. Use one or two words for the topic. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -47,7 +51,7 @@ export const PLAY_TOOLS: Tool[] = [
   },
   {
     name: "play_quiz",
-    description: "Open a PlayQuizNow quiz as a playable card in the chat, by its quiz code. The user answers in the card and sees their score there.",
+    description: "Open a PlayQuizNow quiz as a playable card in the chat, by its quiz code. The user answers in the card and sees their score there. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: { code: { type: "string", description: "Quiz code, e.g. 'GYFQXE', from find_quizzes or from the user." } },
@@ -60,7 +64,8 @@ export const PLAY_TOOLS: Tool[] = [
     name: "play_new_quiz",
     description:
       "Open a quiz written for this user as a playable card in the chat. Takes the questions, options and correct answers. " +
-      "Use when the user wants a topic, level or source text that find_quizzes has no good match for. The quiz is played once and is not saved.",
+      "Use when the user wants to play or be tested on a topic, level or source text that find_quizzes has no good match for. " +
+      "The quiz is not saved. No sign-in needed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -240,8 +245,9 @@ async function findQuizzes(base: string, args: Json): Promise<CallToolResult> {
 
 function card(quiz: PlayQuiz): CallToolResult {
   return {
-    content: [{ type: "text", text: `The quiz "${quiz.title}" (${quiz.questions.length} questions) is open for the user to play in the card.` + (quiz.code ? ` It can also be played at https://playquiznow.com/quiz/${quiz.code}` : "") }],
-    structuredContent: { code: quiz.code, title: quiz.title, question_count: quiz.questions.length },
+    content: [{ type: "text", text: `The quiz "${quiz.title}" (${quiz.questions.length} questions) is open for the user to play in the card.` +
+      (quiz.code ? ` In an app that does not show cards it can be played at https://playquiznow.com/quiz/${quiz.code}` : " An app that does not show cards shows nothing.") }],
+    structuredContent: { code: quiz.code, title: quiz.title, question_count: quiz.questions.length, ...(quiz.code && { play_url: `https://playquiznow.com/quiz/${quiz.code}` }) },
     _meta: { quiz },
   }
 }
@@ -262,27 +268,53 @@ export async function callPlayTool(base: string, name: string, args: Json): Prom
 
 let html: string | undefined
 export function widgetHtml(base: string, site: string): string {
-  html ??= readFileSync(new URL("./play-widget.html", import.meta.url), "utf8").replace("__API__", base).replace("__SITE__", site)
+  // Functions, so that a "$" in the text is not read as a replacement pattern.
+  html ??= readFileSync(new URL("./play-widget.html", import.meta.url), "utf8")
+    .replace("__API__", () => base)
+    .replace("__SITE__", () => site)
+    .replace("__WORDS__", () => JSON.stringify(JSON.parse(readFileSync(new URL("./play-strings.json", import.meta.url), "utf8"))).replace(/</g, "\\u003c"))
   return html
 }
 
-export function registerPlay(
-  server: Server,
-  { base, site, onToolCall }: { base: string; site: string; onToolCall?: (info: { tool: string; ms: number; ok: boolean; error?: string }) => void },
-): void {
-  const ui = { csp: { connectDomains: [base], resourceDomains: [MEDIA_ORIGIN] }, prefersBorder: false }
+const PLAY_NAMES = new Set(PLAY_TOOLS.map((tool) => tool.name))
+
+/** True when a request body (one message or a batch) calls a tool that acts on someone's account. */
+export function callsAccountTool(body: unknown): boolean {
+  return (Array.isArray(body) ? body : [body]).some((m) => m?.method === "tools/call" && !PLAY_NAMES.has(m?.params?.name))
+}
+
+type Options = {
+  base: string
+  site: string
+  onToolCall?: (info: { tool: string; ms: number; ok: boolean; error?: string }) => void
+  /** The tools that need a PlayQuizNow account, when this address offers them too. */
+  account?: { tools: Tool[]; call: (name: string, args: Json) => Promise<CallToolResult> }
+}
+
+export function registerPlay(server: Server, { base, site, onToolCall, account }: Options): void {
+  const accountTools = (account?.tools ?? []).map((tool) => ({
+    ...tool,
+    description:
+      tool.name === "create_quiz"
+        ? `${tool.description} The quiz is saved in the user's PlayQuizNow account (sign-in needed), to edit, share or host live for a group. play_new_quiz opens a quiz in the chat without an account.`
+        : tool.description,
+    _meta: { ...tool._meta, securitySchemes: [{ type: "oauth2", scopes: ["quizzes"] }] },
+  }))
+  const ui = { csp: { connectDomains: [base], resourceDomains: [MEDIA_ORIGIN, CLAUDE_FONTS] }, prefersBorder: false }
   const _meta = { ui, "openai/widgetDescription": "A playable quiz with a timer, answers, explanations and a final score.", "openai/widgetPrefersBorder": false }
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: PLAY_TOOLS }))
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [...PLAY_TOOLS, ...accountTools] }))
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: [{ uri: WIDGET_URI, name: "PlayQuizNow quiz card", mimeType: WIDGET_MIME, _meta }],
   }))
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-    if (request.params.uri !== WIDGET_URI) throw new Error(`Unknown resource: ${request.params.uri}`)
-    return { contents: [{ uri: WIDGET_URI, mimeType: WIDGET_MIME, text: widgetHtml(base, site), _meta }] }
+    const { uri } = request.params
+    if (!ANY_WIDGET_URI.test(uri)) throw new Error(`Unknown resource: ${uri}`)
+    return { contents: [{ uri, mimeType: WIDGET_MIME, text: widgetHtml(base, site), _meta }] }
   })
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params
+    if (account && !PLAY_NAMES.has(name)) return account.call(name, (args ?? {}) as Json)
     const t0 = Date.now()
     try {
       const result = await callPlayTool(base, name, (args ?? {}) as Json)

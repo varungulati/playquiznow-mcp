@@ -181,4 +181,14 @@ MIT
 
 ## Playing quizzes in the chat (no account)
 
-`https://mcp.playquiznow.com/play` is a second address of the hosted server, for players. It needs no sign-in and offers three tools: `find_quizzes` (search the public library), `play_quiz` (open a quiz by its code) and `play_new_quiz` (open a quiz the assistant has written). The quiz opens as a playable card in clients that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude and ChatGPT. The code is in `src/play.ts` and `src/play-widget.html`; raise the number in `WIDGET_URI` when the card's HTML changes, because clients cache it.
+On the hosted server, `https://mcp.playquiznow.com/mcp`, three tools work without sign-in: `find_quizzes` (search the public library), `play_quiz` (open a quiz by its code) and `play_new_quiz` (open a quiz the assistant has written). The quiz opens as a playable card in clients that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), such as Claude and ChatGPT. The other tools act on a PlayQuizNow account, and the client asks the user to sign in the first time one is used.
+
+`https://mcp.playquiznow.com/play` offers only the three play tools.
+
+Ask, for example:
+
+- "Give me a space quiz to play"
+- "Quiz me on the French Revolution, 10 hard questions"
+- "Play quiz GYFQXE"
+
+For developers: the code is in `src/play.ts`, `src/play-widget.html` (the card) and `src/play-strings.json` (its texts in 21 languages). Raise the number in `WIDGET_URI` when the card's HTML changes, because clients cache it. `npm test` runs the server against a pretend backend.
